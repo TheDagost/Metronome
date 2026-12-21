@@ -1,0 +1,1438 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0b0c0e">
+    <title>Мобильный Метроном — Offline</title>
+    <style>
+        /* Базовый сброс и системные шрифты для 100% работы без интернета */
+        *, *::before, *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-main: #0b0c0e;
+            --blue-primary: #3b82f6;
+            --blue-hover: #60a5fa;
+            --blue-light: #93c5fd;
+            --mint-accent: #00e599;
+            --rose-stop: #e11d48;
+            --rose-hover: #f43f5e;
+            --text-primary: #f4f4f5;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+        }
+
+        body {
+            font-family: var(--font-sans);
+            color: var(--text-primary);
+            min-height: 100vh;
+            min-height: 100dvh;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            align-items: center;
+            padding: 14px;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+            background-color: var(--bg-main);
+            background-image: radial-gradient(rgba(255, 255, 255, 0.04) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        @media (min-width: 640px) {
+            body {
+                padding: 24px;
+            }
+        }
+
+        button {
+            font-family: inherit;
+            color: inherit;
+            border: none;
+            background: none;
+            cursor: pointer;
+        }
+
+        .font-mono-num {
+            font-family: var(--font-mono);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        /* Главный контейнер */
+        .app-shell {
+            width: 100%;
+            max-width: 448px;
+            display: flex;
+            flex-direction: column;
+            flex: 1;
+            justify-content: space-between;
+            gap: 14px;
+            margin: auto 0;
+        }
+
+        /* Аппаратный корпус модуля */
+        .hardware-chassis {
+            background: linear-gradient(180deg, #16181d 0%, #101115 100%);
+            border: 1px solid rgba(255, 255, 255, 0.09);
+            box-shadow:
+                inset 0 1px 0 rgba(255, 255, 255, 0.08),
+                0 12px 30px rgba(0, 0, 0, 0.6);
+        }
+
+        /* Верхняя панель */
+        .top-bar {
+            border-radius: 16px;
+            padding: 8px 8px 8px 14px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .brand-box {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .led-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 9999px;
+            background-color: #3f3f46;
+            transition: background-color 0.075s ease, box-shadow 0.075s ease;
+        }
+
+        .led-dot.accent {
+            background-color: var(--blue-primary);
+            box-shadow: 0 0 10px var(--blue-primary);
+        }
+
+        .led-dot.normal {
+            background-color: var(--mint-accent);
+            box-shadow: 0 0 10px var(--mint-accent);
+        }
+
+        .brand-titles {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .brand-name {
+            font-size: 12px;
+            font-weight: 700;
+            letter-spacing: 0.18em;
+            color: #e4e4e7;
+            text-transform: uppercase;
+            line-height: 1;
+        }
+
+        .brand-sub {
+            font-size: 9px;
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+            margin-top: 3px;
+        }
+
+        /* Переключатель тембра */
+        .sound-group {
+            display: flex;
+            align-items: center;
+            background-color: #08090c;
+            border-radius: 12px;
+            padding: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        .sound-pill {
+            padding: 6px 10px;
+            border-radius: 8px;
+            font-size: 11px;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: var(--text-secondary);
+            transition: all 0.15s ease;
+        }
+
+        .sound-pill:hover {
+            color: #e4e4e7;
+        }
+
+        .sound-pill.active {
+            background-color: var(--blue-primary);
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.45);
+        }
+
+        /* Секция индикаторов долей */
+        .beats-card {
+            border-radius: 16px;
+            padding: 14px;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            padding: 0 2px;
+        }
+
+        .label-mono {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+        }
+
+        .hint-text {
+            font-size: 10px;
+            color: var(--text-muted);
+        }
+
+        .beats-grid {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            height: 44px;
+            width: 100%;
+        }
+
+        .beat-pad {
+            flex: 1;
+            height: 75%;
+            border-radius: 12px;
+            background-color: #0b0c0f;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            transition: all 0.075s ease;
+        }
+
+        .beat-pad.is-accent {
+            height: 100%;
+            background-color: #1a2234;
+            border-color: rgba(59, 130, 246, 0.5);
+            color: var(--blue-primary);
+        }
+
+        .beat-num {
+            font-size: 12px;
+            font-weight: 800;
+        }
+
+        .beat-dot {
+            width: 6px;
+            height: 6px;
+            border-radius: 9999px;
+            margin-top: 2px;
+            background-color: #3f3f46;
+        }
+
+        .beat-pad.is-accent .beat-dot {
+            background-color: var(--blue-primary);
+        }
+
+        .beat-active-accent {
+            background: var(--blue-primary) !important;
+            border-color: var(--blue-light) !important;
+            color: #ffffff !important;
+            box-shadow: 0 0 22px rgba(59, 130, 246, 0.85);
+            transform: translateY(-2px);
+        }
+
+        .beat-active-accent .beat-dot {
+            background-color: #ffffff !important;
+        }
+
+        .beat-active-normal {
+            background: var(--mint-accent) !important;
+            border-color: #a6ffdf !important;
+            color: #06281e !important;
+            box-shadow: 0 0 18px rgba(0, 229, 153, 0.75);
+            transform: translateY(-2px);
+        }
+
+        /* Главный блок темпа */
+        .tempo-card {
+            border-radius: 24px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 14px;
+        }
+
+        .oled-screen {
+            background: #07080a;
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            box-shadow: inset 0 4px 20px rgba(0, 0, 0, 0.9);
+            border-radius: 16px;
+            padding: 16px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .oled-top {
+            width: 100%;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 4px;
+        }
+
+        .oled-tag {
+            font-size: 10px;
+            color: var(--mint-accent);
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+        }
+
+        .tempo-name {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--blue-primary);
+        }
+
+        .bpm-row {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 8px;
+            margin: 4px 0;
+        }
+
+        .bpm-value {
+            font-size: 62px;
+            font-weight: 800;
+            letter-spacing: -0.04em;
+            color: #ffffff;
+            line-height: 1;
+        }
+
+        @media (min-width: 640px) {
+            .bpm-value {
+                font-size: 72px;
+            }
+        }
+
+        .bpm-unit {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-muted);
+            letter-spacing: 0.1em;
+        }
+
+        /* 3D Колесо-барабан */
+        .wheel-section {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .wheel-labels {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0 4px;
+        }
+
+        .drum-wheel-well {
+            position: relative;
+            width: 100%;
+            height: 64px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            overflow: hidden;
+            cursor: grab;
+            touch-action: none;
+            background: #060709;
+            box-shadow:
+                inset 0 6px 14px rgba(0, 0, 0, 0.95),
+                inset 0 -6px 14px rgba(0, 0, 0, 0.95),
+                0 1px 0 rgba(255, 255, 255, 0.08);
+        }
+
+        .drum-wheel-well:active {
+            cursor: grabbing;
+        }
+
+        .drum-wheel-surface {
+            position: absolute;
+            inset: 0;
+            background-image: repeating-linear-gradient(
+                90deg,
+                #2e333e 0px,
+                #2e333e 1.5px,
+                #0b0c10 1.5px,
+                #0b0c10 8px
+            );
+            will-change: background-position;
+        }
+
+        .drum-wheel-shading {
+            position: absolute;
+            inset: 0;
+            pointer-events: none;
+            background: linear-gradient(
+                90deg,
+                rgba(5, 6, 8, 0.96) 0%,
+                rgba(5, 6, 8, 0.35) 18%,
+                rgba(255, 255, 255, 0.06) 50%,
+                rgba(5, 6, 8, 0.35) 82%,
+                rgba(5, 6, 8, 0.96) 100%
+            );
+        }
+
+        .wheel-cursor {
+            position: absolute;
+            top: 6px;
+            bottom: 6px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 4px;
+            border-radius: 9999px;
+            background-color: var(--blue-primary);
+            box-shadow: 0 0 10px var(--blue-primary);
+            pointer-events: none;
+        }
+
+        /* Кнопки -5, -1, +1, +5 */
+        .step-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+        }
+
+        .bpm-step-btn {
+            background-color: #1c1f26;
+            color: #d4d4d8;
+            font-weight: 700;
+            padding: 12px 0;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 14px;
+            transition: background-color 0.12s ease, transform 0.1s ease;
+        }
+
+        .bpm-step-btn.fine {
+            color: #ffffff;
+            border-color: rgba(255, 255, 255, 0.11);
+            font-size: 16px;
+        }
+
+        .bpm-step-btn:hover {
+            background-color: #252932;
+        }
+
+        .bpm-step-btn:active {
+            transform: scale(0.95);
+        }
+
+        /* Блок размера такта и громкости */
+        .controls-row {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 12px;
+            position: relative;
+            z-index: 30;
+        }
+
+        .sub-card {
+            border-radius: 16px;
+            padding: 14px;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            position: relative;
+        }
+
+        .meter-box {
+            display: flex;
+            align-items: center;
+            background-color: #08090c;
+            border-radius: 12px;
+            padding: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            margin-top: 8px;
+        }
+
+        .meter-trigger {
+            width: 100%;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 12px;
+            border-radius: 8px;
+            transition: background-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .meter-trigger:hover {
+            background-color: rgba(255, 255, 255, 0.05);
+        }
+
+        .meter-trigger:active {
+            transform: scale(0.97);
+        }
+
+        .meter-value {
+            font-weight: 700;
+            font-size: 16px;
+            color: #ffffff;
+        }
+
+        .chevron-icon {
+            width: 16px;
+            height: 16px;
+            color: var(--blue-primary);
+            transition: transform 0.2s ease;
+        }
+
+        .chevron-icon.rotated {
+            transform: rotate(180deg);
+        }
+
+        /* Выпадающее меню */
+        .hardware-dropdown {
+            position: absolute;
+            bottom: calc(100% + 8px);
+            left: 0;
+            width: 240px;
+            border-radius: 16px;
+            padding: 10px;
+            z-index: 50;
+            background: #14161b;
+            border: 1px solid rgba(59, 130, 246, 0.35);
+            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.9), 0 0 20px rgba(59, 130, 246, 0.15);
+            transform-origin: bottom left;
+            opacity: 0;
+            transform: scale(0.95);
+            transition: opacity 0.15s ease, transform 0.15s ease;
+        }
+
+        .hardware-dropdown.open {
+            opacity: 1;
+            transform: scale(1);
+        }
+
+        .dropdown-header {
+            font-size: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: var(--text-secondary);
+            padding: 0 4px 8px 4px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .dropdown-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .time-opt {
+            font-size: 12px;
+            font-weight: 700;
+            padding: 8px 0;
+            border-radius: 8px;
+            background-color: #0b0c0e;
+            color: #d4d4d8;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            transition: all 0.12s ease;
+        }
+
+        .time-opt:hover {
+            background-color: rgba(255, 255, 255, 0.1);
+        }
+
+        .time-opt.selected {
+            background-color: var(--blue-primary);
+            color: #ffffff;
+            border-color: transparent;
+            box-shadow: 0 0 12px rgba(59, 130, 246, 0.5);
+        }
+
+        /* Ползунок громкости */
+        .gain-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+        }
+
+        .gain-val {
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--mint-accent);
+        }
+
+        .slider-wrap {
+            display: flex;
+            align-items: center;
+            height: 40px;
+            padding: 0 4px;
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            background: transparent;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-runnable-track {
+            height: 6px;
+            border-radius: 4px;
+            background: #07080a;
+            border: 1px solid rgba(255, 255, 255, 0.08);
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            margin-top: -10px;
+            background: var(--blue-primary);
+            height: 24px;
+            width: 16px;
+            border-radius: 4px;
+            box-shadow: 0 0 14px rgba(59, 130, 246, 0.65);
+            border: 1px solid #bfdbfe;
+            transition: transform 0.1s ease;
+        }
+
+        input[type="range"]:active::-webkit-slider-thumb {
+            transform: scale(1.15);
+        }
+
+        /* Нижняя панель кнопок */
+        .footer-grid {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 12px;
+            padding-top: 2px;
+        }
+
+        .tap-btn {
+            grid-column: span 2;
+            border-radius: 16px;
+            padding: 14px 8px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+        }
+
+        .tap-btn:hover {
+            background: #1e2128;
+        }
+
+        .tap-btn:active {
+            transform: scale(0.95);
+            border-color: rgba(0, 229, 153, 0.6);
+        }
+
+        .tap-title {
+            font-size: 14px;
+            font-weight: 800;
+            letter-spacing: 0.2em;
+            color: var(--mint-accent);
+        }
+
+        .tap-sub {
+            font-size: 10px;
+            color: var(--text-secondary);
+            margin-top: 2px;
+        }
+
+        .play-btn {
+            grid-column: span 3;
+            background-color: #1d4ed8;
+            color: #ffffff;
+            font-weight: 800;
+            font-size: 16px;
+            letter-spacing: 0.15em;
+            border-radius: 16px;
+            padding: 14px 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            box-shadow: 0 8px 25px -4px rgba(29, 78, 216, 0.65);
+            border: 1px solid rgba(147, 197, 253, 0.25);
+            transition: background-color 0.15s ease, box-shadow 0.15s ease, transform 0.1s ease;
+        }
+
+        .play-btn:hover {
+            background-color: #2563eb;
+        }
+
+        .play-btn:active {
+            transform: scale(0.95);
+        }
+
+        .play-btn.is-playing {
+            background-color: var(--rose-stop);
+            box-shadow: 0 8px 25px -4px rgba(225, 29, 72, 0.55);
+        }
+
+        .play-btn.is-playing:hover {
+            background-color: var(--rose-hover);
+        }
+
+        .btn-icon {
+            width: 20px;
+            height: 20px;
+            fill: currentColor;
+        }
+    </style>
+</head>
+<body>
+
+    <main class="app-shell">
+
+        <!-- Верхняя панель: Название модуля и выбор звука -->
+        <header class="hardware-chassis top-bar">
+            <div class="brand-box">
+                <span id="led-indicator" class="led-dot"></span>
+                <div class="brand-titles">
+                    <span class="brand-name">МЕТРОНОМ</span>
+                </div>
+            </div>
+
+            <!-- Сегментированный переключатель тембра -->
+            <div class="sound-group" role="group" aria-label="Тембр звука">
+                <button type="button" data-sound="classic" class="sound-pill active">
+                    КЛИК
+                </button>
+                <button type="button" data-sound="wood" class="sound-pill">
+                    ДЕРЕВО
+                </button>
+                <button type="button" data-sound="digital" class="sound-pill">
+                    СИНТ
+                </button>
+            </div>
+        </header>
+
+        <!-- Секция индикаторов долей -->
+        <section aria-label="Индикатор долей" class="hardware-chassis beats-card">
+            <div class="section-header">
+                <span class="label-mono font-mono-num">ДОЛИ / АКЦЕНТ</span>
+                <span class="hint-text">Нажмите на пэд для акцента</span>
+            </div>
+            <div id="beats-container" class="beats-grid">
+                <!-- Генерируется через JS -->
+            </div>
+        </section>
+
+        <!-- Главный блок темпа: OLED-дисплей + Колесо-барабан -->
+        <section class="hardware-chassis tempo-card">
+
+            <!-- OLED-экран с крупным BPM -->
+            <div class="oled-screen">
+                <div class="oled-top">
+                    <span class="oled-tag font-mono-num">ТЕМП</span>
+                    <span id="tempo-name" class="tempo-name font-mono-num">
+                        MODERATO
+                    </span>
+                </div>
+
+                <!-- Крупные цифры BPM -->
+                <div class="bpm-row">
+                    <span id="bpm-display" class="bpm-value font-mono-num">
+                        120
+                    </span>
+                    <span class="bpm-unit font-mono-num">BPM</span>
+                </div>
+            </div>
+
+            <!-- Тактильное колесо-барабан -->
+            <div class="wheel-section">
+                <div class="wheel-labels">
+                    <span class="label-mono font-mono-num">СМАХНИТЕ ДЛЯ ПРОКРУТКИ</span>
+                    <span class="hint-text font-mono-num">MIN 30 ◄► 300 MAX</span>
+                </div>
+
+                <div id="drum-wheel" role="slider" tabindex="0" aria-label="Колесо регулировки темпа" aria-valuemin="30" aria-valuemax="300" aria-valuenow="120" class="drum-wheel-well">
+                    <div id="drum-wheel-texture" class="drum-wheel-surface"></div>
+                    <div class="drum-wheel-shading"></div>
+                    <div class="wheel-cursor"></div>
+                </div>
+            </div>
+
+            <!-- Кнопки пошаговой коррекции -->
+            <div class="step-grid">
+                <button type="button" data-delta="-5" class="bpm-step-btn font-mono-num">-5</button>
+                <button type="button" data-delta="-1" class="bpm-step-btn fine font-mono-num">-1</button>
+                <button type="button" data-delta="1" class="bpm-step-btn fine font-mono-num">+1</button>
+                <button type="button" data-delta="5" class="bpm-step-btn font-mono-num">+5</button>
+            </div>
+        </section>
+
+        <!-- Блок размера такта и громкости -->
+        <section class="controls-row">
+            <!-- Размер такта -->
+            <div class="hardware-chassis sub-card">
+                <span id="time-sig-label" class="label-mono font-mono-num">РАЗМЕР</span>
+                <div class="meter-box">
+                    <button id="time-sig-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-labelledby="time-sig-label" class="meter-trigger">
+                        <span id="time-sig-display" class="meter-value font-mono-num">4/4</span>
+                        <svg id="time-sig-chevron" class="chevron-icon" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.168l3.71-3.938a.75.75 0 111.08 1.04l-4.25 4.5a.75.75 0 01-1.08 0l-4.25-4.5a.75.75 0 01.02-1.06z" clip-rule="evenodd" />
+                        </svg>
+                    </button>
+                </div>
+
+                <!-- Кастомный выпадающий список размеров -->
+                <div id="time-sig-menu" role="listbox" class="hardware-dropdown hidden">
+                    <div class="dropdown-header font-mono-num">
+                        <span>РАЗМЕР ТАКТА</span>
+                        <span style="color: var(--blue-primary);">X/4</span>
+                    </div>
+                    <div id="time-sig-options" class="dropdown-grid">
+                        <!-- Варианты генерируются через JS -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- Громкость -->
+            <div class="hardware-chassis sub-card">
+                <div class="gain-header">
+                    <label for="volume-slider" class="label-mono font-mono-num">ГРОМКОСТЬ</label>
+                    <span id="volume-val" class="gain-val font-mono-num">85%</span>
+                </div>
+                <div class="slider-wrap">
+                    <input id="volume-slider" type="range" min="0" max="100" value="85">
+                </div>
+            </div>
+        </section>
+
+        <!-- Нижние аппаратные клавиши: TAP и START/STOP -->
+        <footer class="footer-grid">
+            <button type="button" id="tap-btn" class="hardware-chassis tap-btn">
+                <span class="tap-title font-mono-num">TAP</span>
+                <span class="tap-sub">Настучать темп</span>
+            </button>
+
+            <button type="button" id="play-btn" class="play-btn">
+                <svg id="play-icon" class="btn-icon" viewBox="0 0 24 24">
+                    <path d="M8 5v14l11-7z"/>
+                </svg>
+                <svg id="stop-icon" class="btn-icon hidden" viewBox="0 0 24 24">
+                    <rect x="6" y="6" width="12" height="12" rx="2"/>
+                </svg>
+                <span id="play-text">СТАРТ</span>
+            </button>
+        </footer>
+
+    </main>
+
+    <script>
+        /**
+         * Полностью автономный мобильный метроном (без внешних зависимостей).
+         * Включает Web Audio планировщик без джиттера, тактильное колесо-барабан
+         * с инерцией, мягкий виброотклик и блокировку засыпания экрана.
+         */
+        class StudioMetronome {
+            constructor() {
+                this.minBpm = 30;
+                this.maxBpm = 300;
+                this.bpm = 120;
+                this.continuousBpm = 120;
+                this.pxPerBpm = 8;
+                this.beatsPerMeasure = 4;
+                this.currentBeat = 0;
+                this.isPlaying = false;
+                this.volume = 0.85;
+                this.soundType = 'classic';
+                this.accents = [true, false, false, false];
+
+                // Web Audio API
+                this.audioCtx = null;
+                this.lookahead = 25.0;
+                this.scheduleAheadTime = 0.1;
+                this.nextNoteTime = 0.0;
+                this.timerID = null;
+
+                // Wake Lock (защита от засыпания экрана)
+                this.wakeLock = null;
+
+                // Состояние колеса-барабана с инерцией
+                this.isDraggingWheel = false;
+                this.lastPointerX = 0;
+                this.wheelVelocity = 0;
+                this.lastMoveTime = 0;
+                this.inertiaRaf = null;
+
+                // Tap Tempo и UI
+                this.tapTimes = [];
+                this.isDropdownOpen = false;
+                this.lastHapticTime = 0;
+
+                this.initElements();
+                this.renderDropdownOptions();
+                this.renderBeatIndicators();
+                this.updateTempoInfo();
+                this.syncWheelVisual(this.bpm);
+                this.bindEvents();
+            }
+
+            initElements() {
+                this.ledIndicator = document.getElementById('led-indicator');
+                this.soundPills = document.querySelectorAll('.sound-pill');
+                this.beatsContainer = document.getElementById('beats-container');
+                this.tempoName = document.getElementById('tempo-name');
+                this.bpmDisplay = document.getElementById('bpm-display');
+                this.drumWheel = document.getElementById('drum-wheel');
+                this.drumWheelTexture = document.getElementById('drum-wheel-texture');
+
+                this.timeSigTrigger = document.getElementById('time-sig-trigger');
+                this.timeSigDisplay = document.getElementById('time-sig-display');
+                this.timeSigChevron = document.getElementById('time-sig-chevron');
+                this.timeSigMenu = document.getElementById('time-sig-menu');
+                this.timeSigOptions = document.getElementById('time-sig-options');
+
+                this.volumeSlider = document.getElementById('volume-slider');
+                this.volumeVal = document.getElementById('volume-val');
+
+                this.tapBtn = document.getElementById('tap-btn');
+                this.playBtn = document.getElementById('play-btn');
+                this.playIcon = document.getElementById('play-icon');
+                this.stopIcon = document.getElementById('stop-icon');
+                this.playText = document.getElementById('play-text');
+            }
+
+            // Ультра-мягкий тактильный виброотклик
+            haptic(duration = 2) {
+                try {
+                    const now = performance.now();
+                    // Увеличенная пауза предотвращает слияние импульсов в гул при быстрой прокрутке
+                    if (now - this.lastHapticTime < 45) return;
+                    this.lastHapticTime = now;
+
+                    if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+                        navigator.vibrate(duration);
+                    }
+                } catch (_) {
+                    // Игнорируем, если устройство или WebView блокирует вибрацию
+                }
+            }
+
+            bindEvents() {
+                // Кнопка Старт / Стоп
+                this.playBtn.addEventListener('click', () => {
+                    this.haptic(4);
+                    this.togglePlay();
+                });
+
+                // События колеса-барабана
+                this.bindDrumWheelEvents();
+
+                // Кнопки точной настройки темпа (-5, -1, +1, +5)
+                document.querySelectorAll('.bpm-step-btn').forEach(btn => {
+                    btn.addEventListener('click', () => {
+                        this.haptic(2);
+                        const delta = parseInt(btn.dataset.delta, 10);
+                        this.setBpm(this.bpm + delta);
+                    });
+                });
+
+                // Выпадающий список размеров такта
+                this.timeSigTrigger.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    this.haptic(2);
+                    this.toggleDropdown();
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (this.isDropdownOpen && !this.timeSigMenu.contains(e.target) && !this.timeSigTrigger.contains(e.target)) {
+                        this.closeDropdown();
+                    }
+                });
+
+                // Кнопка TAP
+                this.tapBtn.addEventListener('click', () => {
+                    this.haptic(4);
+                    this.handleTap();
+                });
+
+                // Регулятор громкости
+                this.volumeSlider.addEventListener('input', (e) => {
+                    const val = parseInt(e.target.value, 10);
+                    this.volume = val / 100;
+                    this.volumeVal.textContent = `${val}%`;
+                });
+
+                // Переключение тембра звука
+                this.soundPills.forEach(pill => {
+                    pill.addEventListener('click', () => {
+                        this.haptic(2);
+                        this.soundType = pill.dataset.sound;
+                        this.soundPills.forEach(p => p.classList.remove('active'));
+                        pill.classList.add('active');
+                    });
+                });
+
+                // Повторный запрос Wake Lock при возврате на вкладку
+                document.addEventListener('visibilitychange', () => {
+                    if (this.isPlaying && document.visibilityState === 'visible') {
+                        this.requestWakeLock();
+                    }
+                });
+            }
+
+            // Управление выпадающим списком размеров
+            toggleDropdown() {
+                if (this.isDropdownOpen) {
+                    this.closeDropdown();
+                } else {
+                    this.openDropdown();
+                }
+            }
+
+            openDropdown() {
+                this.isDropdownOpen = true;
+                this.timeSigMenu.classList.remove('hidden');
+                requestAnimationFrame(() => {
+                    this.timeSigMenu.classList.add('open');
+                });
+                this.timeSigTrigger.setAttribute('aria-expanded', 'true');
+                this.timeSigChevron.classList.add('rotated');
+            }
+
+            closeDropdown() {
+                this.isDropdownOpen = false;
+                this.timeSigMenu.classList.remove('open');
+                this.timeSigTrigger.setAttribute('aria-expanded', 'false');
+                this.timeSigChevron.classList.remove('rotated');
+                setTimeout(() => {
+                    if (!this.isDropdownOpen) {
+                        this.timeSigMenu.classList.add('hidden');
+                    }
+                }, 150);
+            }
+
+            renderDropdownOptions() {
+                this.timeSigOptions.innerHTML = '';
+                for (let beats = 1; beats <= 12; beats++) {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.role = 'option';
+                    btn.textContent = `${beats}/4`;
+                    btn.className = `time-opt font-mono-num ${beats === this.beatsPerMeasure ? 'selected' : ''}`;
+                    btn.setAttribute('aria-selected', beats === this.beatsPerMeasure ? 'true' : 'false');
+
+                    btn.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        this.haptic(2);
+                        this.setBeatsPerMeasure(beats);
+                        this.closeDropdown();
+                    });
+
+                    this.timeSigOptions.appendChild(btn);
+                }
+            }
+
+            setBeatsPerMeasure(beats) {
+                this.beatsPerMeasure = beats;
+                this.timeSigDisplay.textContent = `${beats}/4`;
+
+                const nextAccents = [];
+                for (let i = 0; i < beats; i++) {
+                    nextAccents.push(i < this.accents.length ? this.accents[i] : (i === 0));
+                }
+                this.accents = nextAccents;
+
+                if (this.currentBeat >= beats) {
+                    this.currentBeat = 0;
+                }
+
+                this.renderDropdownOptions();
+                this.renderBeatIndicators();
+            }
+
+            renderBeatIndicators() {
+                this.beatsContainer.innerHTML = '';
+                for (let i = 0; i < this.beatsPerMeasure; i++) {
+                    const isAccent = this.accents[i];
+                    const pad = document.createElement('button');
+                    pad.type = 'button';
+                    pad.className = `beat-pad ${isAccent ? 'is-accent' : ''}`;
+                    pad.dataset.index = i;
+                    pad.setAttribute('aria-label', `Доля ${i + 1}${isAccent ? ' (акцент)' : ''}`);
+
+                    pad.innerHTML = `
+                        <span class="beat-num font-mono-num">${i + 1}</span>
+                        <span class="beat-dot"></span>
+                    `;
+
+                    pad.addEventListener('click', () => {
+                        this.haptic(2);
+                        this.accents[i] = !this.accents[i];
+                        this.renderBeatIndicators();
+                    });
+
+                    this.beatsContainer.appendChild(pad);
+                }
+            }
+
+            // Логика колеса-барабана (Jog Wheel)
+            syncWheelVisual(bpmVal) {
+                const offsetPx = -(bpmVal - this.minBpm) * this.pxPerBpm;
+                this.drumWheelTexture.style.backgroundPosition = `${offsetPx}px 0`;
+            }
+
+            setBpm(newBpm) {
+                cancelAnimationFrame(this.inertiaRaf);
+                const clamped = Math.max(this.minBpm, Math.min(this.maxBpm, Math.round(newBpm)));
+                this.bpm = clamped;
+                this.continuousBpm = clamped;
+                this.bpmDisplay.textContent = this.bpm;
+                this.drumWheel.setAttribute('aria-valuenow', this.bpm);
+                this.syncWheelVisual(this.bpm);
+                this.updateTempoInfo();
+            }
+
+            bindDrumWheelEvents() {
+                const applyContinuousDelta = (deltaPx) => {
+                    // Свайп влево (deltaPx < 0) увеличивает темп, вправо — уменьшает
+                    const rawNext = this.continuousBpm - (deltaPx / this.pxPerBpm);
+                    const clamped = Math.max(this.minBpm, Math.min(this.maxBpm, rawNext));
+
+                    if (clamped === this.minBpm || clamped === this.maxBpm) {
+                        this.wheelVelocity = 0;
+                    }
+
+                    this.continuousBpm = clamped;
+                    this.syncWheelVisual(this.continuousBpm);
+
+                    const roundedBpm = Math.round(this.continuousBpm);
+                    if (roundedBpm !== this.bpm) {
+                        this.bpm = roundedBpm;
+                        this.bpmDisplay.textContent = this.bpm;
+                        this.drumWheel.setAttribute('aria-valuenow', this.bpm);
+                        this.updateTempoInfo();
+                        this.haptic(1);
+                    }
+                };
+
+                this.drumWheel.addEventListener('pointerdown', (e) => {
+                    this.isDraggingWheel = true;
+                    this.lastPointerX = e.clientX;
+                    this.lastMoveTime = performance.now();
+                    this.wheelVelocity = 0;
+                    cancelAnimationFrame(this.inertiaRaf);
+                    this.drumWheel.setPointerCapture(e.pointerId);
+                    this.haptic(1);
+                });
+
+                this.drumWheel.addEventListener('pointermove', (e) => {
+                    if (!this.isDraggingWheel) return;
+                    const now = performance.now();
+                    const dx = e.clientX - this.lastPointerX;
+                    const dt = Math.max(1, now - this.lastMoveTime);
+
+                    applyContinuousDelta(dx);
+                    this.wheelVelocity = (dx / dt) * 16;
+                    this.lastPointerX = e.clientX;
+                    this.lastMoveTime = now;
+                });
+
+                const releaseWheel = () => {
+                    if (!this.isDraggingWheel) return;
+                    this.isDraggingWheel = false;
+
+                    const runInertia = () => {
+                        if (Math.abs(this.wheelVelocity) < 0.25) {
+                            this.continuousBpm = this.bpm;
+                            this.syncWheelVisual(this.bpm);
+                            return;
+                        }
+                        applyContinuousDelta(this.wheelVelocity);
+                        this.wheelVelocity *= 0.92;
+                        this.inertiaRaf = requestAnimationFrame(runInertia);
+                    };
+
+                    if (Math.abs(this.wheelVelocity) > 1.2) {
+                        this.inertiaRaf = requestAnimationFrame(runInertia);
+                    } else {
+                        this.continuousBpm = this.bpm;
+                        this.syncWheelVisual(this.bpm);
+                    }
+                };
+
+                this.drumWheel.addEventListener('pointerup', releaseWheel);
+                this.drumWheel.addEventListener('pointercancel', releaseWheel);
+
+                this.drumWheel.addEventListener('wheel', (e) => {
+                    e.preventDefault();
+                    const delta = e.deltaY > 0 ? -1 : 1;
+                    this.haptic(1);
+                    this.setBpm(this.bpm + delta);
+                }, { passive: false });
+
+                this.drumWheel.addEventListener('keydown', (e) => {
+                    if (e.key === 'ArrowRight' || e.key === 'ArrowUp') {
+                        e.preventDefault();
+                        this.haptic(1);
+                        this.setBpm(this.bpm + 1);
+                    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') {
+                        e.preventDefault();
+                        this.haptic(1);
+                        this.setBpm(this.bpm - 1);
+                    }
+                });
+            }
+
+            updateTempoInfo() {
+                const b = this.bpm;
+                let label = 'MODERATO';
+                if (b < 45) label = 'GRAVE';
+                else if (b < 60) label = 'LARGO';
+                else if (b < 76) label = 'ADAGIO';
+                else if (b < 108) label = 'ANDANTE';
+                else if (b < 120) label = 'MODERATO';
+                else if (b < 156) label = 'ALLEGRO';
+                else if (b < 176) label = 'VIVACE';
+                else if (b < 200) label = 'PRESTO';
+                else label = 'PRESTISSIMO';
+
+                this.tempoName.textContent = label;
+            }
+
+            handleTap() {
+                const now = performance.now();
+                if (this.tapTimes.length > 0 && now - this.tapTimes[this.tapTimes.length - 1] > 2000) {
+                    this.tapTimes = [];
+                }
+                this.tapTimes.push(now);
+                if (this.tapTimes.length > 5) {
+                    this.tapTimes.shift();
+                }
+
+                if (this.tapTimes.length >= 2) {
+                    let sumIntervals = 0;
+                    for (let i = 1; i < this.tapTimes.length; i++) {
+                        sumIntervals += this.tapTimes[i] - this.tapTimes[i - 1];
+                    }
+                    const avgInterval = sumIntervals / (this.tapTimes.length - 1);
+                    const calculatedBpm = Math.round(60000 / avgInterval);
+                    this.setBpm(calculatedBpm);
+                }
+            }
+
+            // Блокировка засыпания экрана
+            async requestWakeLock() {
+                try {
+                    if ('wakeLock' in navigator && !this.wakeLock) {
+                        this.wakeLock = await navigator.wakeLock.request('screen');
+                        this.wakeLock.addEventListener('release', () => {
+                            this.wakeLock = null;
+                        });
+                    }
+                } catch (_) {
+                    // Игнорируем, если API не поддерживается
+                }
+            }
+
+            releaseWakeLock() {
+                if (this.wakeLock) {
+                    try {
+                        this.wakeLock.release();
+                    } catch (_) {}
+                    this.wakeLock = null;
+                }
+            }
+
+            // Звуковой движок Web Audio API
+            initAudioContext() {
+                if (!this.audioCtx) {
+                    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+                    this.audioCtx = new AudioContextClass();
+                }
+                if (this.audioCtx.state === 'suspended') {
+                    this.audioCtx.resume();
+                }
+            }
+
+            togglePlay() {
+                if (this.isPlaying) {
+                    this.stop();
+                } else {
+                    this.start();
+                }
+            }
+
+            start() {
+                this.initAudioContext();
+                this.isPlaying = true;
+                this.currentBeat = 0;
+                this.nextNoteTime = this.audioCtx.currentTime + 0.05;
+
+                this.playBtn.classList.add('is-playing');
+                this.playIcon.classList.add('hidden');
+                this.stopIcon.classList.remove('hidden');
+                this.playText.textContent = 'СТОП';
+
+                this.requestWakeLock();
+                this.scheduler();
+            }
+
+            stop() {
+                this.isPlaying = false;
+                clearTimeout(this.timerID);
+                this.releaseWakeLock();
+
+                this.playBtn.classList.remove('is-playing');
+                this.stopIcon.classList.add('hidden');
+                this.playIcon.classList.remove('hidden');
+                this.playText.textContent = 'СТАРТ';
+
+                this.clearVisualHighlights();
+            }
+
+            scheduler() {
+                if (!this.isPlaying) return;
+
+                while (this.nextNoteTime < this.audioCtx.currentTime + this.scheduleAheadTime) {
+                    this.scheduleNote(this.currentBeat, this.nextNoteTime);
+                    this.advanceNote();
+                }
+
+                this.timerID = setTimeout(() => this.scheduler(), this.lookahead);
+            }
+
+            advanceNote() {
+                const secondsPerBeat = 60.0 / this.bpm;
+                this.nextNoteTime += secondsPerBeat;
+                this.currentBeat = (this.currentBeat + 1) % this.beatsPerMeasure;
+            }
+
+            scheduleNote(beatIndex, time) {
+                const isAccent = this.accents[beatIndex];
+                this.playSound(time, isAccent);
+
+                const delayMs = Math.max(0, (time - this.audioCtx.currentTime) * 1000);
+                setTimeout(() => {
+                    if (this.isPlaying) {
+                        this.flashVisualBeat(beatIndex, isAccent);
+                    }
+                }, delayMs);
+            }
+
+            playSound(time, isAccent) {
+                if (this.volume <= 0.001) return;
+
+                const osc = this.audioCtx.createOscillator();
+                const gainNode = this.audioCtx.createGain();
+                osc.connect(gainNode);
+                gainNode.connect(this.audioCtx.destination);
+
+                const peakGain = this.volume * (isAccent ? 1.0 : 0.65);
+
+                if (this.soundType === 'classic') {
+                    // Чёткий студийный клик
+                    osc.type = 'sine';
+                    const startFreq = isAccent ? 1500 : 1000;
+                    osc.frequency.setValueAtTime(startFreq, time);
+                    osc.frequency.exponentialRampToValueAtTime(startFreq * 0.45, time + 0.035);
+
+                    gainNode.gain.setValueAtTime(0.001, time);
+                    gainNode.gain.linearRampToValueAtTime(peakGain, time + 0.002);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.045);
+
+                    osc.start(time);
+                    osc.stop(time + 0.05);
+                } else if (this.soundType === 'wood') {
+                    // Деревянный клаве / коробочка
+                    osc.type = 'triangle';
+                    const freq = isAccent ? 920 : 680;
+                    osc.frequency.setValueAtTime(freq, time);
+                    osc.frequency.exponentialRampToValueAtTime(freq * 0.85, time + 0.05);
+
+                    gainNode.gain.setValueAtTime(0.001, time);
+                    gainNode.gain.linearRampToValueAtTime(peakGain * 1.15, time + 0.003);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.065);
+
+                    osc.start(time);
+                    osc.stop(time + 0.07);
+                } else {
+                    // Синтезаторный импульс
+                    osc.type = 'square';
+                    const filter = this.audioCtx.createBiquadFilter();
+                    filter.type = 'lowpass';
+                    filter.frequency.setValueAtTime(isAccent ? 2800 : 1800, time);
+
+                    osc.disconnect();
+                    osc.connect(filter);
+                    filter.connect(gainNode);
+
+                    osc.frequency.setValueAtTime(isAccent ? 880 : 440, time);
+
+                    gainNode.gain.setValueAtTime(0.001, time);
+                    gainNode.gain.linearRampToValueAtTime(peakGain * 0.55, time + 0.002);
+                    gainNode.gain.exponentialRampToValueAtTime(0.001, time + 0.055);
+
+                    osc.start(time);
+                    osc.stop(time + 0.06);
+                }
+            }
+
+            clearVisualHighlights() {
+                this.ledIndicator.classList.remove('accent', 'normal');
+                const pads = this.beatsContainer.querySelectorAll('.beat-pad');
+                pads.forEach(p => p.classList.remove('beat-active-accent', 'beat-active-normal'));
+            }
+
+            flashVisualBeat(beatIndex, isAccent) {
+                this.clearVisualHighlights();
+
+                const pads = this.beatsContainer.querySelectorAll('.beat-pad');
+                const activePad = pads[beatIndex];
+                if (activePad) {
+                    activePad.classList.add(isAccent ? 'beat-active-accent' : 'beat-active-normal');
+                }
+                this.ledIndicator.classList.add(isAccent ? 'accent' : 'normal');
+
+                setTimeout(() => {
+                    if (activePad) {
+                        activePad.classList.remove('beat-active-accent', 'beat-active-normal');
+                    }
+                    this.ledIndicator.classList.remove('accent', 'normal');
+                }, 110);
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            new StudioMetronome();
+        });
+    </script>
+</body>
+</html>
