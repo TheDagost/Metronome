@@ -27,9 +27,12 @@ jobs:
       - name: Initialize Capacitor and Android project
         run: |
           npm init -y
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
-          npx cap init "Метроном" "com.studio.metronome" --web-dir=metronome
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 @capacitor/assets
+          npx cap init "Метроном" "com.studio.metronome" --web-dir=www
           npx cap add android
+          if [ -f "assets/icon-only.png" ]; then
+            npx capacitor-assets generate --android
+          fi
           npx cap sync android
 
       - name: Build Debug APK
